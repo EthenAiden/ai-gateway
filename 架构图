@@ -1,0 +1,68 @@
+graph TB
+    subgraph "客户端层"
+        Client[客户端应用]
+    end
+
+    subgraph "AI网关层"
+        Gateway[Hertz网关服务器]
+        SSE[SSE流式处理器]
+        Router[智能路由器]
+        Limiter[限流熔断器]
+        Handler[请求处理器]
+    end
+
+    subgraph "服务发现层"
+        Etcd[(etcd服务注册中心)]
+        SD[服务发现管理器]
+    end
+
+    subgraph "消息队列层"
+        Kafka[(Kafka消息队列)]
+        Consumer[任务消费者]
+        DLQ[(死信队列)]
+    end
+
+    subgraph "后端服务层"
+        TextModel[文本模型服务]
+        ImageModel[图像模型服务]
+        SDService[SD重绘服务]
+        AgentService[Agent服务]
+    end
+
+    subgraph "数据存储层"
+        MySQL[(MySQL数据库)]
+        Redis[(Redis缓存)]
+    end
+
+    Client -->|HTTP请求| Gateway
+    Gateway --> SSE
+    Gateway --> Router
+    Gateway --> Limiter
+    Gateway --> Handler
+    
+    Router --> SD
+    SD --> Etcd
+    
+    Handler -->|异步任务| Kafka
+    Kafka --> Consumer
+    Consumer -->|失败重试| DLQ
+    
+    Router -->|路由选择| TextModel
+    Router -->|路由选择| ImageModel
+    Router -->|路由选择| SDService
+    Router -->|路由选择| AgentService
+    
+    Handler --> MySQL
+    Handler --> Redis
+    Consumer --> MySQL
+    
+    TextModel -.注册.-> Etcd
+    ImageModel -.注册.-> Etcd
+    SDService -.注册.-> Etcd
+    AgentService -.注册.-> Etcd
+
+    style Gateway fill:#4A90E2,stroke:#2E5C8A,color:#fff
+    style Kafka fill:#231F20,stroke:#000,color:#fff
+    style Etcd fill:#419EDA,stroke:#2E5C8A,color:#fff
+    style MySQL fill:#00758F,stroke:#004D66,color:#fff
+    style Redis fill:#DC382D,stroke:#A02622,color:#fff

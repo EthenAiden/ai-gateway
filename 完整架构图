@@ -1,0 +1,71 @@
+graph TB
+    subgraph "客户端层"
+        Client[客户端应用]
+    end
+
+    subgraph "AI网关层 - Hertz"
+        Gateway[网关服务器<br/>:8080]
+        SSE[SSE流式处理器]
+        Router[智能路由器<br/>加权路由/故障切换]
+        Limiter[Sentinel限流器<br/>Token+并发]
+        Handler[请求处理器<br/>TraceID追踪]
+    end
+
+    subgraph "服务发现层"
+        Etcd[(etcd<br/>服务注册中心<br/>:2379)]
+        SD[服务发现管理器<br/>Watch机制]
+    end
+
+    subgraph "消息队列层"
+        Kafka[(Kafka<br/>任务队列<br/>:9092)]
+        Consumer[任务消费者<br/>指数退避重试]
+        DLQ[(死信队列<br/>DLQ)]
+    end
+
+    subgraph "后端服务层"
+        TextModel[文本模型服务<br/>GPT-3.5/GPT-4]
+        ImageModel[图像模型服务<br/>DALL-E/Midjourney]
+        SDService[SD重绘服务<br/>Inpainting]
+        AgentService[Agent服务<br/>智能代理]
+    end
+
+    subgraph "数据存储层"
+        MySQL[(MySQL<br/>请求日志/任务记录<br/>:3306)]
+        Redis[(Redis<br/>缓存/配额<br/>:6379)]
+    end
+
+    Client -->|HTTP/SSE| Gateway
+    Gateway --> SSE
+    Gateway --> Router
+    Gateway --> Limiter
+    Gateway --> Handler
+    
+    Router --> SD
+    SD <-->|Watch/Register| Etcd
+    
+    Handler -->|发布异步任务| Kafka
+    Kafka --> Consumer
+    Consumer -->|失败任务| DLQ
+    
+    Router -->|权重路由| TextModel
+    Router -->|权重路由| ImageModel
+    Router -->|权重路由| SDService
+    Router -->|权重路由| AgentService
+    
+    Handler -->|记录日志| MySQL
+    Handler -->|缓存查询| Redis
+    Consumer -->|更新状态| MySQL
+    
+    TextModel -.心跳注册.-> Etcd
+    ImageModel -.心跳注册.-> Etcd
+    SDService -.心跳注册.-> Etcd
+    AgentService -.心跳注册.-> Etcd
+
+    style Gateway fill:#4A90E2,stroke:#2E5C8A,color:#fff,stroke-width:3px
+    style Kafka fill:#231F20,stroke:#000,color:#fff,stroke-width:2px
+    style Etcd fill:#419EDA,stroke:#2E5C8A,color:#fff,stroke-width:2px
+    style MySQL fill:#00758F,stroke:#004D66,color:#fff,stroke-width:2px
+    style Redis fill:#DC382D,stroke:#A02622,color:#fff,stroke-width:2px
+    style Router fill:#52C41A,stroke:#389E0D,color:#fff
+    style Limiter fill:#FA8C16,stroke:#D46B08,color:#fff
+    style SSE fill:#722ED1,stroke:#531DAB,color:#fff
